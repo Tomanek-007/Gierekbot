@@ -1,0 +1,31 @@
+GIEREKBOT ULTIMATE 2.0 — INITIAL REPOSITORY REPORT
+Date: 2026-12-25
+
+Repository: https://github.com/Tomanek-007/Gierekbot
+Branch: main
+
+Completed in this initialization:
+- Added Python application entry point using PySide6.
+- Added OpenAI-compatible configurable API client.
+- Added local SQLite conversation memory.
+- Added local configuration directory support.
+- Added a restricted Windows app launcher allow-list module.
+- Added initial SQLite unit tests.
+- Added Windows GitHub Actions workflow for syntax checks, tests, and PyInstaller portable build.
+
+Not yet implemented:
+- Voice recognition, local wake-word detection for GIEREK / EDWARDZIE.
+- Polish male TTS and interruption controls.
+- Full holographic HUD, radar, live system widgets.
+- Browser and broader OS automation tools.
+- Confirmation UX for elevated/destructive actions.
+- Windows Credential Manager encryption for API key (current config.py stores key in local config JSON; replace before production release).
+- Installer (Inno Setup), uninstaller, autostart, updater.
+- Offline command router, notification integration, task scheduler.
+- 1 GB memory profiling and enforcement.
+- Full end-to-end Windows hardware tests.
+
+Validation:
+- GitHub repository writes completed successfully.
+- GitHub Actions workflow was added but has not yet been observed running.
+- No Windows EXE or installer is claimed as built at this time.
