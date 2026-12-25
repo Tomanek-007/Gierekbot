@@ -79,23 +79,22 @@ jobs:
       - name: Prepare source and reports
         shell: pwsh
         run: |
-          @'
+          @"
           GIEREKBOT ULTIMATE 2.0 — BUILD REPORT
           Commit: $env:GITHUB_SHA
           Python: 3.11 x64
           Tests: passed (this job depends on successful test job)
           EXE: built by PyInstaller on Windows
           Installer: built by Inno Setup 6
-          Note: runtime microphone, Ollama model download, phone push configuration and hardware RAM limits require user-machine validation.
-          '@ | Set-Content -Encoding utf8 dist/TEST_REPORT.txt
+          Runtime microphone, Ollama model download, phone push configuration and hardware RAM limits require validation on the target PC.
+          "@ | Set-Content -Encoding utf8 dist/TEST_REPORT.txt
           Copy-Item README.md dist/README.txt
-          Compress-Archive -Path 'gierekbot','tests','main.py','pyproject.toml','requirements.txt','README.md','TEST_REPORT.txt','installer' -DestinationPath 'dist/SOURCE.zip' -Force
+          Compress-Archive -Path 'gierekbot','tests','main.py','pyproject.toml','requirements.txt','README.md','dist/TEST_REPORT.txt','installer' -DestinationPath 'dist/SOURCE.zip' -Force
       - name: Upload final packages
         uses: actions/upload-artifact@v4
         with:
           name: GIEREKBOT-WINDOWS-FINAL
           path: |
-            dist/GIEREKBOT/
             dist/GIEREKBOT_SETUP.exe
             dist/GIEREKBOT_PORTABLE.zip
             dist/SOURCE.zip
