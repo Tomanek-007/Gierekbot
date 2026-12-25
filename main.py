@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import sys
-from PySide6.QtCore import QThread, Signal
+from pathlib import Path
+
+from PySide6.QtCore import QThread, Signal, QTimer, Qt
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
     QLabel, QLineEdit, QPushButton, QMessageBox
 )
+from platformdirs import user_data_dir
 
 from gierekbot.assistant import AIClient
 from gierekbot.memory import Memory
@@ -16,24 +19,70 @@ class ReplyWorker(QThread):
     completed = Signal(str, str)
     failed = Signal(str)
 
-    def __init__(self, ai: AIClient, messages: list[dict[str, str]], speak: bool = True):
+    def __init__(self, ai: AIClient, messages: list[dict[str, str]]):
         super().__init__()
         self.ai = ai
         self.messages = messages
-        self.should_speak = speak
 
     def run(self):
         try:
             answer = self.ai.reply(self.messages)
             speech_status = ""
-            if self.should_speak:
-                try:
-                    speak_polish(answer)
-                except Exception as exc:
-                    speech_status = f"Tekst działa, ale głos nie zadziałał: {exc}"
+            try:
+                speak_polish(answer)
+            except Exception as exc:
+                speech_status = f"Tekst działa, ale głos nie zadziałał: {exc}"
             self.completed.emit(answer, speech_status)
         except Exception as exc:
             self.failed.emit(str(exc))
+
+
+class SpeechInputWorker(QThread):
+    recognized = Signal(str)
+    failed = Signal(str)
+
+    def __init__(self, seconds: int = 8):
+        super().__init__()
+        self.seconds = seconds
+
+    def run(self):
+        try:
+            import sounddevice as sd
+            from faster_whisper import WhisperModel
+
+            audio = sd.rec(
+                int(self.seconds * 16000),
+                samplerate=16000,
+                channels=1,
+                dtype="float32",
+            )
+            sd.wait()
+
+            cache = Path(user_data_dir("GIEREKBOT", appauthor=False)) / "models"
+            cache.mkdir(parents=True, exist_ok=True)
+            model = WhisperModel(
+                "base",
+                device="cpu",
+                compute_type="int8",
+                download_root=str(cache),
+            )
+            segments, _ = model.transcribe(
+                audio.reshape(-1),
+                language="pl",
+                vad_filter=True,
+                beam_size=3,
+            )
+            text = " ".join(segment.text.strip() for segment in segments).strip()
+            if not text:
+                raise RuntimeError("Nie rozpoznałem mowy. Proszę spróbować jeszcze raz.")
+            self.recognized.emit(text)
+        except ImportError as exc:
+            self.failed.emit(
+                "Brakuje modułu mikrofonu lub rozpoznawania mowy. "
+                "Zainstaluj ponownie pełną paczkę GIEREKBOT."
+            )
+        except Exception as exc:
+            self.failed.emit(f"Nie udało się rozpoznać mowy: {exc}")
 
 
 class MainWindow(QMainWindow):
@@ -56,11 +105,14 @@ class MainWindow(QMainWindow):
             QPushButton:hover { background: #109bd8; }
             QPushButton:disabled { background: #26384b; color: #8294a8; }
             QPushButton#secondary { background: #17283b; border: 1px solid #315779; }
+            QPushButton#mic { background: #145d53; border: 1px solid #2bb99b; }
+            QPushButton#mic:hover { background: #197c6e; }
         """)
 
         self.memory = Memory()
         self.ai = AIClient()
-        self.worker: ReplyWorker | None = None
+        self.worker: QThread | None = None
+        self.pending_voice_text = ""
 
         root = QWidget()
         layout = QVBoxLayout(root)
@@ -80,33 +132,37 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         title = QLabel("W czym mogę pomóc?")
         title.setObjectName("headline")
-        title.setAlignment(QtAlignment.AlignCenter)
+        title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
 
-        subtitle = QLabel("Powiedz, czego potrzebujesz. Odpowiem na głos.")
+        subtitle = QLabel("Naciśnij mikrofon i mów. GIEREKBOT odpowie głosem.")
         subtitle.setStyleSheet("color: #91a9c2; font-size: 16px;")
-        subtitle.setAlignment(QtAlignment.AlignCenter)
+        subtitle.setAlignment(Qt.AlignCenter)
         layout.addWidget(subtitle)
 
         self.answer = QLabel("Dzień dobry. Jestem GIEREKBOT.\nSłucham, proszę pana.")
         self.answer.setObjectName("answer")
         self.answer.setWordWrap(True)
         self.answer.setMinimumHeight(190)
-        self.answer.setAlignment(QtAlignment.AlignVCenter | QtAlignment.AlignLeft)
+        self.answer.setAlignment(Qt.AlignVCenter | Qt.AlignLeft)
         layout.addWidget(self.answer, 2)
 
         entry_row = QHBoxLayout()
         self.entry = QLineEdit()
-        self.entry.setPlaceholderText("Wpisz polecenie lub pytanie…")
+        self.entry.setPlaceholderText("Można też wpisać polecenie…")
         self.entry.returnPressed.connect(self.send_message)
-        self.send_button = QPushButton("ROZMAWIAJ")
+        self.send_button = QPushButton("WYŚLIJ")
         self.send_button.clicked.connect(self.send_message)
+        self.listen_button = QPushButton("🎙  MÓW (8 SEK.)")
+        self.listen_button.setObjectName("mic")
+        self.listen_button.clicked.connect(self.start_listening)
+        entry_row.addWidget(self.listen_button)
         entry_row.addWidget(self.entry, 1)
         entry_row.addWidget(self.send_button)
         layout.addLayout(entry_row)
 
         bottom = QHBoxLayout()
-        local_note = QLabel("AI działa lokalnie • bez abonamentu i limitu zapytań")
+        local_note = QLabel("AI, rozpoznawanie mowy i synteza głosu działają lokalnie")
         local_note.setStyleSheet("color: #6f879f; font-size: 12px;")
         bottom.addWidget(local_note)
         bottom.addStretch()
@@ -119,6 +175,24 @@ class MainWindow(QMainWindow):
 
         self.setCentralWidget(root)
 
+    def start_listening(self):
+        if self.worker is not None and self.worker.isRunning():
+            return
+        self.pending_voice_text = ""
+        self.status.setText("SŁUCHAM… MÓW TERAZ")
+        self.answer.setText("Nagrywam przez 8 sekund. Proszę mówić wyraźnie.")
+        self._lock_controls()
+        self.worker = SpeechInputWorker(seconds=8)
+        self.worker.recognized.connect(self.on_speech_recognized)
+        self.worker.failed.connect(self.on_failed)
+        self.worker.finished.connect(self._worker_finished)
+        self.worker.start()
+
+    def on_speech_recognized(self, text: str):
+        self.pending_voice_text = text
+        self.status.setText("ROZPOZNANO MOWĘ")
+        self.answer.setText(f"Usłyszałem: {text}\n\nPrzygotowuję odpowiedź…")
+
     def send_message(self):
         message = self.entry.text().strip()
         if not message or (self.worker is not None and self.worker.isRunning()):
@@ -127,10 +201,9 @@ class MainWindow(QMainWindow):
         self.memory.add("user", message)
         self.status.setText("GIEREKBOT MYŚLI…")
         self.answer.setText("Proszę chwilę poczekać…")
-        self.send_button.setEnabled(False)
-        self.entry.setEnabled(False)
+        self._lock_controls()
 
-        self.worker = ReplyWorker(self.ai, self.memory.recent(), speak=True)
+        self.worker = ReplyWorker(self.ai, self.memory.recent())
         self.worker.completed.connect(self.on_completed)
         self.worker.failed.connect(self.on_failed)
         self.worker.finished.connect(self._worker_finished)
@@ -145,14 +218,22 @@ class MainWindow(QMainWindow):
         self.answer.setText(error)
         self.status.setText("WYMAGA UWAGI")
 
+    def _lock_controls(self):
+        self.send_button.setEnabled(False)
+        self.listen_button.setEnabled(False)
+        self.entry.setEnabled(False)
+
     def _worker_finished(self):
         self.worker = None
-        self._unlock_controls()
-
-    def _unlock_controls(self):
         self.send_button.setEnabled(True)
+        self.listen_button.setEnabled(True)
         self.entry.setEnabled(True)
         self.entry.setFocus()
+        if self.pending_voice_text:
+            recognized = self.pending_voice_text
+            self.pending_voice_text = ""
+            self.entry.setText(recognized)
+            QTimer.singleShot(0, self.send_message)
 
     def clear_memory(self):
         answer = QMessageBox.question(
@@ -161,10 +242,6 @@ class MainWindow(QMainWindow):
         if answer == QMessageBox.StandardButton.Yes:
             self.memory.clear()
             self.answer.setText("Pamięć została wyczyszczona. Zaczynamy od nowa.")
-
-
-# Alias keeps alignment declarations readable without importing the full Qt namespace.
-from PySide6.QtCore import Qt as QtAlignment
 
 
 def main():
