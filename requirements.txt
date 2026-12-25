@@ -4,5 +4,7 @@ platformdirs>=4.2,<5
 psutil>=5.9,<7
 pydantic>=2.7,<3
 piper-tts>=1.8,<2
+faster-whisper>=1.1,<2
+sounddevice>=0.5,<1
 pytest>=8,<9
 pyinstaller>=6.8,<7
