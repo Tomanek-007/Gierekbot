@@ -19,7 +19,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
+          python -m pip install -r requirements.txt
       - name: Compile Python
         run: python -m compileall -q main.py gierekbot tests
       - name: Run tests
@@ -36,11 +36,20 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -e .
-          python -m pip install pyinstaller
-      - name: Build portable folder
+          python -m pip install -r requirements.txt
+      - name: Download Polish male Piper Darkman voice
+        shell: pwsh
         run: |
-          python -m PyInstaller --noconfirm --clean --onedir --windowed --name GIEREKBOT main.py
+          New-Item -ItemType Directory -Force voices | Out-Null
+          $base = "https://huggingface.co/rhasspy/piper-voices/resolve/main/pl/pl_PL/darkman/medium/"
+          Invoke-WebRequest ($base + "pl_PL-darkman-medium.onnx") -OutFile "voices/pl_PL-darkman-medium.onnx"
+          Invoke-WebRequest ($base + "pl_PL-darkman-medium.onnx.json") -OutFile "voices/pl_PL-darkman-medium.onnx.json"
+          Invoke-WebRequest ($base + "MODEL_CARD") -OutFile "voices/MODEL_CARD-pl_PL-darkman-medium.txt"
+          if ((Get-Item voices/pl_PL-darkman-medium.onnx).Length -lt 1000000) { throw "Piper voice model download failed." }
+      - name: Build portable folder
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name GIEREKBOT --collect-all piper --collect-all onnxruntime --add-data "voices;voices" main.py
           Copy-Item README.md dist/GIEREKBOT/README.md
           if (!(Test-Path dist/GIEREKBOT/GIEREKBOT.exe)) { throw "GIEREKBOT.exe missing" }
       - name: Upload portable build
