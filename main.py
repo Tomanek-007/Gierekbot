@@ -216,6 +216,7 @@ class ControlPanel(QMainWindow):
             self.status.setText("Zapisano lokalnie — bez chmury.")
             self.speech_worker = SpeechWorker(answer)
             self.speech_worker.failed.connect(self.on_failed)
+            self.speech_worker.finished.connect(self.reply_finished.emit)
             self.speech_worker.start()
             return
         self.status.setText("GIEREKBOT PRACUJE…")
