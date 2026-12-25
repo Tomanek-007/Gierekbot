@@ -9,6 +9,9 @@ from PySide6.QtWidgets import (
     QLabel, QLineEdit, QPushButton, QMessageBox
 )
 from platformdirs import user_data_dir
+import numpy as np
+
+_WHISPER_MODEL = None
 
 from gierekbot.assistant import AIClient
 from gierekbot.memory import Memory
@@ -50,24 +53,39 @@ class SpeechInputWorker(QThread):
             import sounddevice as sd
             from faster_whisper import WhisperModel
 
+            device = sd.query_devices(kind="input")
+            sample_rate = int(device["default_samplerate"])
             audio = sd.rec(
-                int(self.seconds * 16000),
-                samplerate=16000,
+                int(self.seconds * sample_rate),
+                samplerate=sample_rate,
                 channels=1,
                 dtype="float32",
             )
             sd.wait()
 
-            cache = Path(user_data_dir("GIEREKBOT", appauthor=False)) / "models"
-            cache.mkdir(parents=True, exist_ok=True)
-            model = WhisperModel(
-                "base",
-                device="cpu",
-                compute_type="int8",
-                download_root=str(cache),
-            )
-            segments, _ = model.transcribe(
-                audio.reshape(-1),
+            # Whisper expects mono 16 kHz audio; resample locally if the microphone
+            # uses the more common 44.1/48 kHz rate.
+            mono = audio.reshape(-1)
+            if sample_rate != 16000:
+                target_length = int(len(mono) * 16000 / sample_rate)
+                mono = np.interp(
+                    np.linspace(0, len(mono) - 1, target_length),
+                    np.arange(len(mono)),
+                    mono,
+                ).astype(np.float32)
+
+            global _WHISPER_MODEL
+            if _WHISPER_MODEL is None:
+                cache = Path(user_data_dir("GIEREKBOT", appauthor=False)) / "models"
+                cache.mkdir(parents=True, exist_ok=True)
+                _WHISPER_MODEL = WhisperModel(
+                    "base",
+                    device="cpu",
+                    compute_type="int8",
+                    download_root=str(cache),
+                )
+            segments, _ = _WHISPER_MODEL.transcribe(
+                mono,
                 language="pl",
                 vad_filter=True,
                 beam_size=3,
