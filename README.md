@@ -1,50 +1,45 @@
 # GIEREKBOT ULTIMATE 2.0
 
-Polskojęzyczny asystent desktopowy dla Windows 11. Docelowo działa jak zwykły asystent głosowy, a nie komunikator z listą dymków czatu.
+Polskojęzyczny asystent głosowy dla Windows 11. Po uruchomieniu nie otwiera dużego okna czatu: na pulpicie pozostaje mała, przezroczysta orbita bez tła. Pełny panel otwiera się dopiero po kliknięciu orbity lub z menu zasobnika systemowego.
 
-## Wybrane bezpłatne silniki
+## Jak rozmawiać
 
-- **AI: Gemma 4 12B przez Ollama, lokalnie.** Model działa na komputerze. Nie ma opłat za tokeny, klucza API ani limitu liczby zapytań narzuconego przez dostawcę. Wymaga odpowiedniej pamięci; wariant 12B jest przeznaczony dla komputerów z ok. 16 GB RAM/pamięci zunifikowanej lub odpowiednią pamięcią GPU.
-- **Rozpoznawanie mowy: faster-whisper Base.** Polski model Whisper działa lokalnie na CPU. Przy pierwszym użyciu pobiera model (około 150 MB); potem rozpoznawanie nie wymaga internetu.
-- **Głos: Piper TTS – pl_PL-darkman-medium.** Męski głos polski, synteza lokalna, bez opłat za minuty i bez limitu użycia.
-- **Pamięć: SQLite** lokalnie na komputerze.
+1. Uruchom GIEREKBOT i zezwól Windowsowi na dostęp do mikrofonu.
+2. Powiedz **„Edwardzie”** albo **„Gierek”**.
+3. Gdy orbita zmieni stan na nasłuchiwanie, wypowiedz polecenie. Nie ma limitu 8 sekund ani sztywnego limitu długości nagrania — wypowiedź kończy wykryta pauza.
+4. Asystent przetworzy polecenie lokalnie i odczyta odpowiedź głosem.
+5. Po odpowiedzi wraca do oczekiwania na słowo aktywujące.
 
-„Bez limitów” oznacza brak limitu usługodawcy i brak opłat za każde zapytanie. Lokalna praca nadal zależy od wydajności komputera, dostępnej pamięci, energii i miejsca na dysku.
+Nasłuchiwanie działa ciągle, dopóki aplikacja jest uruchomiona. Menu w zasobniku systemowym pozwala otworzyć panel lub zakończyć aplikację. Kliknięcie orbity otwiera panel.
 
-## Pierwsze uruchomienie AI
+## Darmowe i lokalne komponenty
+
+- **AI:** Ollama + Gemma 4 12B — bez klucza API, abonamentu i opłat za tokeny. Wymaga odpowiedniego sprzętu i jednorazowego pobrania modelu.
+- **Wake word i rozpoznawanie mowy:** Vosk, model polski small-pl-0.22 (Apache 2.0), działa lokalnie. Model pobiera się automatycznie przy pierwszym uruchomieniu (około 53 MB).
+- **Głos:** Piper TTS, polski głos męski pl_PL-darkman-medium, działa lokalnie.
+- **Pamięć:** SQLite na komputerze.
+
+„Bez limitów” oznacza brak abonamentu, limitu minut, limitu zapytań lub opłat za użycie po pobraniu modeli. Nie oznacza nieograniczonej wydajności: szybkość zależy od komputera, pamięci, mikrofonu i dostępnego miejsca. Pierwsze pobranie modeli wymaga internetu. Samo działanie rozpoznawania, AI i głosu odbywa się lokalnie.
+
+## Instalacja AI
 
 1. Zainstaluj Ollama: https://ollama.com/download
-2. Otwórz PowerShell i wykonaj: `ollama pull gemma4:12b`
-3. Uruchom Ollama (zwykle działa w tle), a następnie GIEREKBOT.
+2. W PowerShell wykonaj: `ollama pull gemma4:12b`
+3. Uruchom GIEREKBOT.
 
-Jeżeli komputer ma za mało pamięci, trzeba dobrać mniejszy wariant modelu do sprzętu. Nie należy oczekiwać takiej samej jakości i szybkości na słabszym komputerze.
+Jeżeli komputer nie ma odpowiedniej pamięci, dobierz mniejszy model Ollama do parametrów sprzętu.
 
-## Rozmowa głosowa
+## Sterowanie
 
-- Przycisk **MÓW (8 SEK.)** nagrywa wypowiedź z domyślnego mikrofonu.
-- faster-whisper rozpoznaje polską mowę lokalnie.
-- GIEREKBOT przekazuje rozpoznany tekst do lokalnego modelu Gemma i automatycznie odczytuje odpowiedź głosem Darkman.
-- Można też wpisać tekst. Ekran pokazuje tylko bieżącą odpowiedź, nie historię dymków czatu.
-- Pierwsze użycie mikrofonu pobiera model Whisper Base do lokalnego katalogu danych aplikacji.
+- Orbita na pulpicie: stan nasłuchiwania; kliknięcie otwiera panel.
+- Ikona w zasobniku systemowym: panel lub zakończenie programu.
+- Pełny panel nie wyskakuje automatycznie po starcie.
+- Nasłuchiwanie trwa do zakończenia aplikacji; wypowiedź jest zamykana na podstawie pauzy, nie limitu czasu.
 
-## Budowanie Windows
+## Budowanie
 
-Workflow **Build GIEREKBOT for Windows** uruchamia testy, pobiera model głosu i buduje przenośny folder EXE. Wynik znajduje się w zakładce Actions → uruchomienie workflow → Artifacts. Nie ma jeszcze instalatora MSI/EXE.
+Workflow GitHub Actions uruchamia testy i buduje przenośny folder Windows. Artefakt pojawia się w Actions po udanym buildzie. To nie jest jeszcze instalator MSI.
 
-## Status funkcji
+## Bezpieczeństwo i prywatność
 
-- Ekran asystenta bez dymków czatu: wdrożony.
-- Lokalna AI Ollama/Gemma: wdrożona; wymaga instalacji Ollama i pobrania modelu.
-- Rozpoznawanie mowy z mikrofonu (8 sekund, język polski): wdrożone.
-- Automatyczne odczytywanie odpowiedzi głosem Piper: wdrożone.
-- Historia kontekstu w SQLite: wdrożona, ale nie jest wyświetlana jako czat.
-- Słowo aktywujące „GIEREK”, ciągłe nasłuchiwanie i przerywanie wypowiedzi: następny etap.
-- Praca w tle, tray i autostart: do wykonania.
-
-## Bezpieczeństwo
-
-Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Narzędzia systemowe muszą mieć jawne ograniczenia i potwierdzenia dla operacji destrukcyjnych.
-
-## Licencje
-
-Piper engine: GPL-3.0-or-later. Model głosu: dołączony MODEL_CARD oraz aktualna dokumentacja Piper określają licencję głosu. faster-whisper i Whisper mają osobne warunki licencyjne; zachowaj informacje licencyjne komponentów w dystrybucji.
+Audio jest przetwarzane lokalnie przez Vosk. Nie wysyłamy nagrań do chmury. Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Narzędzia systemowe wymagają jawnych ograniczeń i potwierdzeń dla operacji destrukcyjnych.
