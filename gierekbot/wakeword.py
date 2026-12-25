@@ -3,18 +3,41 @@ from __future__ import annotations
 import json
 import queue
 import shutil
+import stat
 import urllib.request
 import zipfile
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from PySide6.QtCore import QThread, Signal
 
 MODEL_NAME = "vosk-model-small-pl-0.22"
 MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-pl-0.22.zip"
+MAX_MODEL_BYTES = 500 * 1024 * 1024
+
+
+def _safe_extract_model(archive: Path, root: Path) -> None:
+    """Extract only regular files contained within root; reject traversal and links."""
+    root_resolved = root.resolve()
+    total_size = 0
+    with zipfile.ZipFile(archive) as zipped:
+        for info in zipped.infolist():
+            member = PurePosixPath(info.filename)
+            if member.is_absolute() or ".." in member.parts:
+                raise RuntimeError("Archiwum modelu zawiera niedozwoloną ścieżkę.")
+            mode = info.external_attr >> 16
+            if stat.S_ISLNK(mode):
+                raise RuntimeError("Archiwum modelu zawiera niedozwolony link symboliczny.")
+            total_size += info.file_size
+            if total_size > MAX_MODEL_BYTES:
+                raise RuntimeError("Archiwum modelu przekracza limit rozpakowanego rozmiaru.")
+            destination = (root / Path(*member.parts)).resolve()
+            if destination != root_resolved and root_resolved not in destination.parents:
+                raise RuntimeError("Archiwum modelu próbuje zapisać plik poza katalogiem modeli.")
+        zipped.extractall(root)
 
 
 def ensure_polish_model() -> Path:
-    """Download the free Apache-2.0 Polish Vosk model once, then use it offline."""
+    """Download the free Polish Vosk model once, then use it offline."""
     from platformdirs import user_data_dir
 
     root = Path(user_data_dir("GIEREKBOT", appauthor=False)) / "models"
@@ -24,11 +47,14 @@ def ensure_polish_model() -> Path:
     root.mkdir(parents=True, exist_ok=True)
     archive = root / f"{MODEL_NAME}.zip"
     request = urllib.request.Request(MODEL_URL, headers={"User-Agent": "GIEREKBOT/2.0"})
-    with urllib.request.urlopen(request, timeout=90) as response, archive.open("wb") as output:
-        shutil.copyfileobj(response, output)
-    with zipfile.ZipFile(archive) as zipped:
-        zipped.extractall(root)
-    archive.unlink(missing_ok=True)
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response, archive.open("wb") as output:
+            shutil.copyfileobj(response, output)
+        _safe_extract_model(archive, root)
+    except (OSError, zipfile.BadZipFile) as exc:
+        raise RuntimeError("Nie udało się bezpiecznie pobrać lub rozpakować polskiego modelu mowy.") from exc
+    finally:
+        archive.unlink(missing_ok=True)
     if not (target / "conf" / "model.conf").is_file():
         raise RuntimeError("Pobrany model Vosk nie ma oczekiwanej struktury.")
     return target
