@@ -1,0 +1,52 @@
+name: Build GIEREKBOT for Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+      - name: Compile Python
+        run: python -m compileall -q main.py gierekbot tests
+      - name: Run tests
+        run: python -m pytest -q
+
+  build:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install pyinstaller
+      - name: Build portable folder
+        run: |
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name GIEREKBOT main.py
+          Copy-Item README.md dist/GIEREKBOT/README.md
+          if (!(Test-Path dist/GIEREKBOT/GIEREKBOT.exe)) { throw "GIEREKBOT.exe missing" }
+      - name: Upload portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: GIEREKBOT-WINDOWS-PORTABLE
+          path: dist/GIEREKBOT/
+          if-no-files-found: error
+          retention-days: 14
