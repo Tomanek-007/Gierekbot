@@ -33,7 +33,7 @@ class AIClient:
             if text:
                 contents.append({"role": role, "parts": [{"text": text}]})
         payload = {
-            "system_instruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": contents,
             "generationConfig": {"temperature": 0.65, "maxOutputTokens": 4096},
         }
