@@ -2,15 +2,15 @@ from __future__ import annotations
 
 import sys
 import asyncio
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLabel, QLineEdit, QPushButton, QTextEdit, QMessageBox
+    QLabel, QLineEdit, QPushButton, QTextEdit, QMessageBox, QInputDialog
 )
 
 from gierekbot.assistant import AIClient
 from gierekbot.memory import Memory
 from gierekbot.config import load_config, save_config
+from gierekbot.voice import speak_polish
 
 
 class MainWindow(QMainWindow):
@@ -30,12 +30,13 @@ class MainWindow(QMainWindow):
         self.memory = Memory()
         self.ai = AIClient()
         self.config = load_config()
+        self.last_answer = ""
 
         root = QWidget()
         layout = QVBoxLayout(root)
         header = QHBoxLayout()
-        title = QLabel("GIEREKBOT  /  SYSTEM ONLINE")
-        title.setStyleSheet("font-size: 24px; font-weight: bold; letter-spacing: 3px;")
+        title = QLabel("GIEREKBOT  /  GEMINI 3.8 FLASH")
+        title.setStyleSheet("font-size: 24px; font-weight: bold; letter-spacing: 2px;")
         header.addWidget(title)
         header.addStretch()
         self.status = QLabel("TRYB: GOTOWY")
@@ -60,11 +61,14 @@ class MainWindow(QMainWindow):
         layout.addLayout(send_row)
 
         footer = QHBoxLayout()
-        key_button = QPushButton("USTAWIENIA API")
+        key_button = QPushButton("USTAWIENIA GEMINI API")
         key_button.clicked.connect(self.set_api_key)
+        speak_button = QPushButton("ODCZYTAJ ODPOWIEDŹ")
+        speak_button.clicked.connect(self.speak_last)
         clear_button = QPushButton("WYCZYŚĆ PAMIĘĆ")
         clear_button.clicked.connect(self.clear_memory)
         footer.addWidget(key_button)
+        footer.addWidget(speak_button)
         footer.addWidget(clear_button)
         footer.addStretch()
         layout.addLayout(footer)
@@ -83,21 +87,30 @@ class MainWindow(QMainWindow):
             answer = asyncio.run(self.ai.reply(self.memory.recent()))
         except Exception as exc:
             answer = f"Nie udało się połączyć z AI: {exc}"
+        self.last_answer = answer
         self.log.append(f"GIEREKBOT: {answer}")
         self.memory.add("assistant", answer)
         self.status.setText("TRYB: GOTOWY")
 
+    def speak_last(self):
+        if not self.last_answer:
+            QMessageBox.information(self, "Głos GIEREKBOT", "Najpierw uzyskaj odpowiedź AI.")
+            return
+        try:
+            speak_polish(self.last_answer)
+        except Exception as exc:
+            QMessageBox.warning(self, "Głos GIEREKBOT", str(exc))
+
     def set_api_key(self):
-        from PySide6.QtWidgets import QInputDialog
         key, ok = QInputDialog.getText(
-            self, "Klucz API", "Klucz OpenRouter (przechowywany lokalnie):",
+            self, "Google Gemini API", "Wklej klucz API z Google AI Studio:",
             QLineEdit.EchoMode.Password
         )
         if ok and key.strip():
             config = load_config()
             config["api_key"] = key.strip()
             save_config(config)
-            self.log.append("GIEREKBOT: Zapisano lokalny klucz API.")
+            self.log.append("GIEREKBOT: Zapisano lokalny klucz Gemini API.")
 
     def clear_memory(self):
         answer = QMessageBox.question(
