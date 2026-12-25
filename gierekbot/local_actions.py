@@ -54,6 +54,9 @@ def local_command(text: str):
     match = re.match(r"^(?:zakończ|zakoncz|oznacz) zadanie (\d+)(?: jako wykonane)?$", lowered)
     if match:
         return "complete_task", match.group(1)
+    match = re.match(r"^(?:wyślij powiadomienie|wyslij powiadomienie)[: ]+(.+)$", value, re.IGNORECASE)
+    if match:
+        return "push", match.group(1).strip()
     match = re.match(r"^(?:wyślij sms|wyslij sms)[: ]+(.+)$", value, re.IGNORECASE)
     if match:
         return "sms", match.group(1).strip()

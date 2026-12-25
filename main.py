@@ -21,6 +21,7 @@ from gierekbot.voice import speak_polish, stop_speech
 from gierekbot.tools import open_app
 from gierekbot.wakeword import WakeWordWorker
 from gierekbot.telephony import send_sms, place_call, remote_reminders_enabled
+from gierekbot.push_notifications import send_push, push_enabled
 
 
 class ReplyWorker(QThread):
@@ -210,6 +211,13 @@ class ControlPanel(QMainWindow):
             elif kind == "complete_task":
                 self.memory.complete_task(int(payload))
                 answer = f"Oznaczyłem zadanie numer {payload} jako wykonane."
+            elif kind == "push":
+                try:
+                    result = send_push("GIEREKBOT", payload)
+                    answer = "Wysłano prywatne powiadomienie internetowe. Identyfikator: " + result
+                except Exception as exc:
+                    phone_failed = True
+                    answer = f"Nie udało się wysłać powiadomienia: {exc}"
             elif kind in {"sms", "call"}:
                 try:
                     result = send_sms(payload) if kind == "sms" else place_call(payload)
@@ -235,8 +243,8 @@ class ControlPanel(QMainWindow):
             self.memory.add("user", message)
             self.memory.add("assistant", answer)
             self.answer.setText(answer)
-            if kind in {"sms", "call"}:
-                self.status.setText("Błąd usługi online." if phone_failed else "Operacja wykonana przez Twilio — online.")
+            if kind in {"sms", "call", "push"}:
+                self.status.setText("Błąd usługi online." if phone_failed else "Powiadomienie wysłane online.")
             else:
                 self.status.setText("Zapisano lokalnie — bez chmury.")
             self.speech_worker = SpeechWorker(answer)
@@ -274,6 +282,12 @@ class ControlPanel(QMainWindow):
             self.notices.append(notice)
             notice.destroyed.connect(lambda _=None, item=notice: self._drop_notice(item))
             notice.show()
+            if push_enabled():
+                try:
+                    send_push("GIEREKBOT", "Masz nowe przypomnienie. Otwórz aplikację GIEREKBOT, aby sprawdzić szczegóły.")
+                except Exception as exc:
+                    if self.tray and self.tray.isVisible():
+                        self.tray.showMessage("GIEREKBOT", f"Nie udało się wysłać powiadomienia internetowego: {exc}")
             if remote_reminders_enabled():
                 try:
                     send_sms(f"GIEREKBOT — przypomnienie: {title}")

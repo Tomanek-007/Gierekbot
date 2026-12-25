@@ -11,50 +11,46 @@ Polskojęzyczny asystent głosowy dla Windows 11. Po uruchomieniu pokazuje mał�
 
 ## Lokalna baza danych
 
-SQLite przechowuje na komputerze:
-- rozmowy i prośby wyszukiwania (lokalny dziennik aktywności),
-- informacje, które użytkownik jawnie każe zapamiętać,
-- zadania,
-- przypomnienia wraz z terminem.
-
-Przykładowe polecenia:
+SQLite przechowuje rozmowy, jawnie zapamiętane informacje, zadania i przypomnienia. Przykładowe polecenia:
 - `Zapamiętaj że wolę krótkie odpowiedzi`
 - `Dodaj zadanie: zrobić kopię zapasową`
 - `Przypomnij mi o spotkaniu za 20 minut`
 - `Przypomnij mi zadzwonić jutro o 09:30`
 
-Przypomnienia działają offline, gdy GIEREKBOT jest uruchomiony. Po terminie wyświetlają powiadomienie Windows i przypiętą do pulpitu kartę, którą można zamknąć. Po ponownym uruchomieniu programu zaległe, jeszcze niepokazane przypomnienia zostaną wyświetlone. Nie jest to usługa działająca, gdy komputer jest wyłączony.
-
-Przycisk **Moja baza danych** pokazuje zapisane informacje, zadania, przypomnienia i ostatnią aktywność. **Wyczyść pamięć** usuwa wszystkie dane lokalne.
+Przypomnienia lokalne działają offline, gdy GIEREKBOT jest uruchomiony. Po terminie wyświetlają powiadomienie Windows i przypiętą kartę na pulpicie. Po ponownym uruchomieniu programu zaległe, jeszcze niepokazane przypomnienia zostaną wyświetlone. Nie jest to usługa działająca, gdy komputer jest wyłączony.
 
 ## Darmowe lokalne silniki
 
-- **AI:** Ollama + Gemma 4 12B — bez klucza API, abonamentu i opłat za tokeny. Wymaga sprzętu o odpowiedniej wydajności i jednorazowego pobrania modelu.
+- **AI:** Ollama + Gemma 4 12B — bez klucza API i opłat za tokeny; wymaga sprzętu o odpowiedniej wydajności i pobrania modelu.
 - **Wake word i rozpoznawanie mowy:** Vosk, polski model small-pl-0.22, działa offline po pierwszym pobraniu.
-- **Głos:** Piper TTS, polski głos męski pl_PL-darkman-medium.
-- **Baza:** SQLite, bez zewnętrznego serwera.
+- **Głos:** Piper TTS, polski głos pl_PL-darkman-medium.
+- **Baza:** SQLite.
 
-Brak limitu operatora nie oznacza nieograniczonej wydajności: szybkość zależy od komputera, pamięci i mikrofonu. Pierwsze pobranie modeli wymaga internetu. Aplikacja nie wysyła nagrań do chmury.
+## Powiadomienia na telefon — bez SMS i abonamentu za wiadomość
 
-## Powiadomienia i telefon
+Zalecana alternatywa dla płatnych SMS-ów to **własny serwer ntfy**. GIEREKBOT wysyła powiadomienia push przez HTTPS do prywatnego serwera, a aplikacja ntfy na telefonie odbiera je. Przy własnym serwerze nie ma limitu wiadomości naliczanego przez operatora SMS; rzeczywiste ograniczenia to zasoby serwera, łącze internetowe i system operacyjny telefonu. Dokumentacja: https://docs.ntfy.sh/subscribe/phone/ i https://docs.ntfy.sh/config/.
 
-GIEREKBOT pokazuje lokalne powiadomienia Windows i kartę na pulpicie. Dodatkowo można włączyć **opcjonalne powiadomienia SMS i połączenia głosowe online** przez Twilio. To usługa zewnętrzna, zwykle płatna według cennika operatora; nie jest to połączenie end-to-end encrypted. Twilio otrzymuje numer odbiorcy i treść wiadomości/komunikatu. GIEREKBOT nie nagrywa połączeń.
+Na Androidzie zalecana jest aplikacja ntfy z F-Droid, która nie korzysta z Firebase/Google Push i utrzymuje połączenie w tle — może to zużywać baterię. Na iOS natychmiastowe powiadomienia zależą od infrastruktury Apple/APNs. Powiadomienia internetowe nie są SMS-em i nie dzwonią na zwykły numer.
 
-Konfiguracja (zalecana, z użyciem Magazynu poświadczeń Windows 11): uruchom w katalogu projektu `python -m gierekbot.telephony_setup`. Konfigurator pobierze dane od Ciebie, ukryje wpisywany sekret API i zapisze ustawienia w Windows Credential Manager — nie w plikach projektu ani repozytorium. Zmienne środowiskowe o poniższych nazwach mogą tymczasowo nadpisać zapisane wartości:
-- `GIEREKBOT_TWILIO_ACCOUNT_SID` — Account SID konta Twilio.
-- `GIEREKBOT_TWILIO_API_KEY` — SID klucza API.
-- `GIEREKBOT_TWILIO_API_SECRET` — sekret klucza API.
-- `GIEREKBOT_TWILIO_FROM` — Twilio-owy numer nadawcy, w formacie E.164.
-- `GIEREKBOT_PHONE_TO` — Twój numer docelowy, w formacie E.164.
-- `GIEREKBOT_REMOTE_REMINDERS=1` — włącza SMS dla lokalnych przypomnień.
+### Konfiguracja ntfy
 
-Po skonfigurowaniu można powiedzieć: `Wyślij SMS: testowa wiadomość` albo `Zadzwoń do mnie i powiedz: test połączenia`. Każde połączenie głosowe jest inicjowane wyłącznie na jawne polecenie; przypomnienia wysyłają SMS tylko po włączeniu flagi. Odbiorca jest stały i pobierany z lokalnej konfiguracji — polecenie nie może podmienić numeru. Twilio wymaga aktywnego konta, numeru nadawcy, zgodności z wymaganiami kraju i środków/limitu konta. Dokumentacja: https://www.twilio.com/docs/voice/api oraz https://www.twilio.com/docs/messaging/api/message-resource.
+1. Postaw własny serwer ntfy (np. na NAS/VPS/komputerze), wystaw go przez HTTPS i skonfiguruj uwierzytelnianie. Nie używaj publicznego, łatwego do odgadnięcia tematu.
+2. Utwórz konto/token z prawem publikowania i subskrypcji tylko potrzebnego tematu.
+3. Na telefonie zainstaluj ntfy, dodaj własny serwer i zasubskrybuj temat.
+4. W Windows uruchom `python -m pip install -r requirements.txt`, a następnie `python -m gierekbot.telephony_setup`. Konfigurator zapisze adres serwera, tajny temat i token w Windows Credential Manager.
+5. Powiedz: `Wyślij powiadomienie: test na telefon`.
 
-Dla prywatności: nie zapisuj sekretów w plikach projektu, nie wklejaj ich do czatu ani do GitHub. Repozytorium zawiera kod i jest obecnie publiczne; jeśli chcesz ukryć sam kod, trzeba osobno zmienić widoczność repozytorium na prywatną. Samo ustawienie repo prywatnego nie zastępuje ochrony sekretów.
+GIEREKBOT wysyła treść przypomnienia na pulpit lokalnie, ale na telefon wysyła domyślnie neutralną wiadomość bez szczegółów: „Masz nowe przypomnienie”. Jawnie wydane polecenie „Wyślij powiadomienie” przesyła podaną treść.
 
-## Autostart
+**Prywatność:** ntfy korzysta z HTTPS i tokenu dostępu, ale standardowy transport ntfy nie zapewnia szyfrowania end-to-end treści wiadomości. Własny serwer ogranicza dostęp operatora usługi, ale administrator serwera nadal może zobaczyć treść. Dlatego nie wysyłamy w automatycznych przypomnieniach poufnych szczegółów. Długi, losowy temat nie zastępuje uwierzytelniania. Chroń token i nie publikuj go w repozytorium.
 
-W menu ikony zasobnika systemowego można włączyć lub wyłączyć uruchamianie GIEREKBOT-a przy logowaniu do Windows. Opcja zmienia wpis tylko dla bieżącego konta użytkownika.
+## SMS i połączenia telefoniczne (opcjonalne)
+
+Jeśli potrzebujesz tradycyjnego SMS lub połączenia na numer komórkowy, pozostaje opcjonalna integracja Twilio. Jest to usługa zewnętrzna, zwykle płatna; nie jest szyfrowana end-to-end. Numer i treść są przekazywane operatorowi. Połączenia są inicjowane wyłącznie na jawne polecenie. Dokumentacja: https://www.twilio.com/docs/voice/api oraz https://www.twilio.com/docs/messaging/api/message-resource.
+
+## Autostart i bezpieczeństwo
+
+W menu ikony zasobnika można włączyć autostart Windows. Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Dane profilu i zadania pozostają w lokalnej bazie SQLite. Baza nie jest dodatkowo szyfrowana. Repozytorium zawiera kod i jest publiczne — sekrety trzymaj wyłącznie w Windows Credential Manager.
 
 ## Instalacja AI
 
@@ -62,12 +58,6 @@ W menu ikony zasobnika systemowego można włączyć lub wyłączyć uruchamiani
 2. W PowerShell wykonaj: `ollama pull gemma4:12b`
 3. Uruchom GIEREKBOT.
 
-Jeżeli komputer nie ma odpowiedniej pamięci, należy dobrać mniejszy model do sprzętu.
-
 ## Budowanie
 
-GitHub Actions uruchamia testy i buduje przenośny folder Windows. Artefakt pojawia się w Actions po udanym buildzie.
-
-## Bezpieczeństwo
-
-Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Dane osobiste pozostają w lokalnym pliku SQLite w katalogu danych użytkownika Windows. Użytkownik może je obejrzeć i wyczyścić z panelu.
+GitHub Actions uruchamia testy i buduje przenośny folder Windows. Artefakt pojawia się w Actions dopiero po udanym buildzie.

@@ -29,8 +29,12 @@ def test_profile_and_task_commands():
     assert local_command("otwórz kalkulator") == ("app", "kalkulator")
 
 
-def test_explicit_phone_commands():
+def test_phone_commands():
     assert local_command("Wyślij SMS: jestem w drodze") == ("sms", "jestem w drodze")
     assert local_command("Zadzwoń do mnie i powiedz: czas na spotkanie") == (
         "call", "czas na spotkanie"
     )
+
+
+def test_push_command():
+    assert local_command("Wyślij powiadomienie: test na telefon") == ("push", "test na telefon")
