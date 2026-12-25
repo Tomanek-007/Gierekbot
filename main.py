@@ -80,12 +80,12 @@ class MainWindow(QMainWindow):
         layout.addStretch(1)
         title = QLabel("W czym mogę pomóc?")
         title.setObjectName("headline")
-        title.setAlignment(QtAlignment.CENTER)
+        title.setAlignment(QtAlignment.AlignCenter)
         layout.addWidget(title)
 
         subtitle = QLabel("Powiedz, czego potrzebujesz. Odpowiem na głos.")
         subtitle.setStyleSheet("color: #91a9c2; font-size: 16px;")
-        subtitle.setAlignment(QtAlignment.CENTER)
+        subtitle.setAlignment(QtAlignment.AlignCenter)
         layout.addWidget(subtitle)
 
         self.answer = QLabel("Dzień dobry. Jestem GIEREKBOT.\nSłucham, proszę pana.")
@@ -133,17 +133,20 @@ class MainWindow(QMainWindow):
         self.worker = ReplyWorker(self.ai, self.memory.recent(), speak=True)
         self.worker.completed.connect(self.on_completed)
         self.worker.failed.connect(self.on_failed)
+        self.worker.finished.connect(self._worker_finished)
         self.worker.start()
 
     def on_completed(self, answer: str, speech_status: str):
         self.memory.add("assistant", answer)
         self.answer.setText(answer if not speech_status else answer + "\n\n" + speech_status)
         self.status.setText("GOTOWY DO ROZMOWY")
-        self._unlock_controls()
 
     def on_failed(self, error: str):
         self.answer.setText(error)
         self.status.setText("WYMAGA UWAGI")
+
+    def _worker_finished(self):
+        self.worker = None
         self._unlock_controls()
 
     def _unlock_controls(self):
