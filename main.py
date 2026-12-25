@@ -215,6 +215,7 @@ class ControlPanel(QMainWindow):
                     self.memory.add("user", message)
                     self.answer.setText(answer)
                     self.status.setText("Nie wykonano polecenia.")
+                    self.reply_finished.emit()
                     return
             else:
                 from datetime import datetime
