@@ -54,12 +54,6 @@ def local_command(text: str):
     match = re.match(r"^(?:zakończ|zakoncz|oznacz) zadanie (\d+)(?: jako wykonane)?$", lowered)
     if match:
         return "complete_task", match.group(1)
-    match = re.match(r"^(?:wyślij sms|wyslij sms)[: ]+(.+)$", value, re.IGNORECASE)
-    if match:
-        return "sms", match.group(1).strip()
-    match = re.match(r"^(?:zadzwoń do mnie i powiedz|zadzwon do mnie i powiedz)[: ]+(.+)$", value, re.IGNORECASE)
-    if match:
-        return "call", match.group(1).strip()
     reminder = parse_reminder(value)
     if reminder:
         return "reminder", reminder[0] + "|" + reminder[1].isoformat()

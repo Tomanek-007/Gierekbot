@@ -275,9 +275,6 @@ class ControlPanel(QMainWindow):
                 except Exception as exc:
                     if self.tray and self.tray.isVisible():
                         self.tray.showMessage("GIEREKBOT", f"Nie udało się wysłać SMS: {exc}")
-            self.speech_worker = SpeechWorker(title)
-            self.speech_worker.finished.connect(lambda: None)
-            self.speech_worker.start()
 
     def _drop_notice(self, notice):
         if notice in self.notices:
