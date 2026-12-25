@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+import os
+import re
 import sys
+from datetime import datetime
+from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal, QTimer
 from PySide6.QtGui import QAction, QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QApplication, QMenu, QSystemTrayIcon, QWidget, QVBoxLayout,
-    QLabel, QLineEdit, QPushButton, QMainWindow
+    QHBoxLayout, QLabel, QLineEdit, QPushButton, QMainWindow,
+    QMessageBox, QTextEdit
 )
 
 from gierekbot.assistant import AIClient
+from gierekbot.local_actions import local_command
 from gierekbot.memory import Memory
 from gierekbot.voice import speak_polish, stop_speech
 from gierekbot.wakeword import WakeWordWorker
@@ -26,7 +32,19 @@ class ReplyWorker(QThread):
     def run(self):
         try:
             self.memory.add("user", self.message)
-            answer = self.ai.reply(self.memory.recent())
+            facts = self.memory.profile_facts()
+            tasks = self.memory.tasks()
+            reminders = self.memory.upcoming_reminders()
+            context = []
+            if facts:
+                context.append("Zapamiętane informacje o użytkowniku:\n- " + "\n- ".join(facts))
+            if tasks:
+                context.append("Otwarte zadania:\n- " + "\n- ".join(x["title"] for x in tasks))
+            if reminders:
+                context.append("Nadchodzące przypomnienia:\n- " + "\n- ".join(
+                    f'{x["title"]} ({x["due_at"]})' for x in reminders
+                ))
+            answer = self.ai.reply(self.memory.recent(), "\n\n".join(context))
             self.memory.add("assistant", answer)
             speak_polish(answer)
             self.completed.emit(answer)
@@ -34,8 +52,21 @@ class ReplyWorker(QThread):
             self.failed.emit(str(exc))
 
 
+class SpeechWorker(QThread):
+    failed = Signal(str)
+
+    def __init__(self, text: str):
+        super().__init__()
+        self.text = text
+
+    def run(self):
+        try:
+            speak_polish(self.text)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
 class Orb(QWidget):
-    """Small transparent desktop companion; no window frame or background."""
     clicked = Signal()
 
     def __init__(self):
@@ -59,12 +90,9 @@ class Orb(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         colors = {
-            "idle": QColor("#27b8e8"),
-            "cze": QColor("#27b8e8"),
-            "słuch": QColor("#28d6a0"),
-            "przet": QColor("#b68cff"),
-            "odpow": QColor("#ffbd59"),
-            "błąd": QColor("#ff5b6e"),
+            "idle": QColor("#27b8e8"), "cze": QColor("#27b8e8"),
+            "słuch": QColor("#28d6a0"), "przet": QColor("#b68cff"),
+            "odpow": QColor("#ffbd59"), "błąd": QColor("#ff5b6e"),
         }
         color = next((v for k, v in colors.items() if k in self.state), colors["idle"])
         painter.setPen(QPen(QColor(255, 255, 255, 210), 2))
@@ -81,34 +109,82 @@ class Orb(QWidget):
             self.clicked.emit()
 
 
+class DesktopNotice(QWidget):
+    """Dismissible sticky reminder card on the desktop."""
+    def __init__(self, title: str, message: str):
+        super().__init__()
+        self.setWindowFlags(
+            Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.FramelessWindowHint
+        )
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "QWidget{background:#142338;color:#eff7ff;border:1px solid #47749b;border-radius:14px;}"
+            "QLabel{border:0;font-size:14px;} QPushButton{background:#245477;color:white;"
+            "border:0;border-radius:7px;padding:6px 12px;}"
+        )
+        layout = QVBoxLayout(self)
+        heading = QLabel("GIEREKBOT — PRZYPOMNIENIE")
+        heading.setStyleSheet("font-weight:700;color:#7bd7ff;")
+        body = QLabel(f"{title}\n{message}")
+        body.setWordWrap(True)
+        close = QPushButton("Zamknij")
+        close.clicked.connect(self.close)
+        layout.addWidget(heading)
+        layout.addWidget(body)
+        layout.addWidget(close, alignment=Qt.AlignmentFlag.AlignRight)
+        self.setFixedWidth(340)
+        self.adjustSize()
+        screen = QApplication.primaryScreen().availableGeometry()
+        self.move(screen.right() - self.width() - 24, screen.bottom() - self.height() - 55)
+
+
 class ControlPanel(QMainWindow):
     reply_finished = Signal()
 
     def __init__(self):
         super().__init__()
         self.setWindowTitle("GIEREKBOT — panel")
-        self.resize(520, 300)
+        self.resize(560, 420)
         self.memory = Memory()
         self.ai = AIClient()
         self.worker = None
+        self.speech_worker = None
         root = QWidget()
         layout = QVBoxLayout(root)
         self.status = QLabel("Asystent działa w tle. Powiedz: „Edwardzie” lub „Gierek”.")
         self.status.setWordWrap(True)
         self.answer = QLabel("Czekam na słowo aktywujące.")
         self.answer.setWordWrap(True)
+        self.answer.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.entry = QLineEdit()
-        self.entry.setPlaceholderText("Opcjonalnie wpisz polecenie…")
+        self.entry.setPlaceholderText(
+            "Np. „przypomnij mi o spotkaniu za 20 minut” albo „zapamiętaj że…”"
+        )
+        self.entry.returnPressed.connect(self.send_text)
         send = QPushButton("Wyślij")
         send.clicked.connect(self.send_text)
         stop = QPushButton("Przerwij głos")
         stop.clicked.connect(stop_speech)
+        database = QPushButton("Moja baza danych")
+        database.clicked.connect(self.show_database)
+        row = QHBoxLayout()
+        row.addWidget(send)
+        row.addWidget(stop)
+        row.addWidget(database)
         layout.addWidget(self.status)
         layout.addWidget(self.answer, 1)
         layout.addWidget(self.entry)
-        layout.addWidget(send)
-        layout.addWidget(stop)
+        layout.addLayout(row)
         self.setCentralWidget(root)
+        self.tray = None
+        self.notices: list[DesktopNotice] = []
+        self.reminder_timer = QTimer(self)
+        self.reminder_timer.timeout.connect(self.check_reminders)
+        self.reminder_timer.start(10000)
+
+    def set_tray(self, tray):
+        self.tray = tray
 
     def send_text(self):
         message = self.entry.text().strip()
@@ -118,6 +194,29 @@ class ControlPanel(QMainWindow):
 
     def start_reply(self, message: str):
         if self.worker is not None and self.worker.isRunning():
+            return
+        action = local_command(message)
+        if action:
+            kind, payload = action
+            if kind == "fact":
+                self.memory.remember_fact(payload)
+                answer = "Zapamiętałem tę informację w lokalnej bazie danych."
+            elif kind == "task":
+                task_id = self.memory.add_task(payload)
+                answer = f"Dodałem zadanie numer {task_id} do lokalnej listy."
+            else:
+                from datetime import datetime
+                title, due = payload.split("|", 1)
+                due_at = datetime.fromisoformat(due)
+                self.memory.add_reminder(title, due_at)
+                answer = f"Utworzyłem lokalne przypomnienie: {title}. Termin: {due_at.astimezone().strftime('%d.%m.%Y %H:%M')}."
+            self.memory.add("user", message)
+            self.memory.add("assistant", answer)
+            self.answer.setText(answer)
+            self.status.setText("Zapisano lokalnie — bez chmury.")
+            self.speech_worker = SpeechWorker(answer)
+            self.speech_worker.failed.connect(self.on_failed)
+            self.speech_worker.start()
             return
         self.status.setText("GIEREKBOT PRACUJE…")
         self.answer.setText(message)
@@ -139,6 +238,78 @@ class ControlPanel(QMainWindow):
         self.worker = None
         self.reply_finished.emit()
 
+    def check_reminders(self):
+        for reminder in self.memory.due_reminders():
+            self.memory.mark_reminder_notified(reminder["id"])
+            title = "Czas na: " + reminder["title"]
+            if self.tray and self.tray.isVisible():
+                self.tray.showMessage("GIEREKBOT", title, QSystemTrayIcon.MessageIcon.Information, 15000)
+            notice = DesktopNotice(title, "To przypomnienie z Twojej lokalnej bazy.")
+            self.notices.append(notice)
+            notice.destroyed.connect(lambda _=None, item=notice: self._drop_notice(item))
+            notice.show()
+            self.speech_worker = SpeechWorker(title)
+            self.speech_worker.start()
+
+    def _drop_notice(self, notice):
+        if notice in self.notices:
+            self.notices.remove(notice)
+
+    def show_database(self):
+        facts = self.memory.profile_facts()
+        tasks = self.memory.tasks(include_done=True)
+        reminders = self.memory.upcoming_reminders()
+        activity = self.memory.activity(30)
+        sections = ["ZAPAMIĘTANE INFORMACJE", *(f"• {x}" for x in facts)]
+        sections += ["", "ZADANIA", *(f"• [{'x' if x['done'] else ' '}] {x['id']}. {x['title']}" for x in tasks)]
+        sections += ["", "PRZYPOMNIENIA", *(f"• {x['title']} — {x['due_at']}" for x in reminders)]
+        sections += ["", "OSTATNIA AKTYWNOŚĆ / ROZMOWY", *(f"• {x['created_at']}: {x['content']}" for x in activity)]
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("GIEREKBOT — lokalna baza danych")
+        dialog.setText("Dane są przechowywane lokalnie na tym komputerze.")
+        details = QTextEdit()
+        details.setReadOnly(True)
+        details.setPlainText("\n".join(sections))
+        details.setMinimumSize(500, 380)
+        dialog.layout().addWidget(details, 1, 0, 1, dialog.layout().columnCount())
+        dialog.setStandardButtons(QMessageBox.StandardButton.Close)
+        dialog.exec()
+
+
+def set_autostart(enabled: bool) -> None:
+    if sys.platform != "win32":
+        return
+    import winreg
+    if getattr(sys, "frozen", False):
+        command = f'"{sys.executable}"'
+    else:
+        script = str(Path(__file__).resolve())
+        command = f'"{sys.executable}" "{script}"'
+    key_path = r"Software\Microsoft\Windows\CurrentVersion\Run"
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key_path, 0, winreg.KEY_SET_VALUE) as key:
+        if enabled:
+            winreg.SetValueEx(key, "GIEREKBOT", 0, winreg.REG_SZ, command)
+        else:
+            try:
+                winreg.DeleteValue(key, "GIEREKBOT")
+            except FileNotFoundError:
+                pass
+
+
+def is_autostart_enabled() -> bool:
+    if sys.platform != "win32":
+        return False
+    import winreg
+    try:
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Run",
+        ) as key:
+            winreg.QueryValueEx(key, "GIEREKBOT")
+            return True
+    except OSError:
+        return False
+
 
 def main():
     app = QApplication(sys.argv)
@@ -150,12 +321,25 @@ def main():
 
     tray = QSystemTrayIcon(app)
     tray.setToolTip("GIEREKBOT — aktywny")
+    panel.set_tray(tray)
     menu = QMenu()
     open_action = QAction("Otwórz panel", app)
     open_action.triggered.connect(panel.show)
+    startup_action = QAction("Uruchamiaj przy starcie Windows", app)
+    startup_action.setCheckable(True)
+    startup_action.setChecked(is_autostart_enabled())
+    def toggle_startup(checked):
+        try:
+            set_autostart(checked)
+            tray.showMessage("GIEREKBOT", "Autostart włączony." if checked else "Autostart wyłączony.")
+        except OSError as exc:
+            startup_action.setChecked(not checked)
+            tray.showMessage("GIEREKBOT", f"Nie udało się zmienić autostartu: {exc}")
+    startup_action.toggled.connect(toggle_startup)
     quit_action = QAction("Zakończ GIEREKBOT", app)
     quit_action.triggered.connect(app.quit)
     menu.addAction(open_action)
+    menu.addAction(startup_action)
     menu.addSeparator()
     menu.addAction(quit_action)
     tray.setContextMenu(menu)
