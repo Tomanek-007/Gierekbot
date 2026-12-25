@@ -1,31 +1,34 @@
-GIEREKBOT ULTIMATE 2.0 — INITIAL REPOSITORY REPORT
-Date: 2026-12-25
+GIEREKBOT ULTIMATE 2.0 — REPOSITORY VALIDATION STATUS
+Updated: 2026-12-25
 
 Repository: https://github.com/Tomanek-007/Gierekbot
 Branch: main
 
-Completed in this initialization:
-- Added Python application entry point using PySide6.
-- Added OpenAI-compatible configurable API client.
-- Added local SQLite conversation memory.
-- Added local configuration directory support.
-- Added a restricted Windows app launcher allow-list module.
-- Added initial SQLite unit tests.
-- Added Windows GitHub Actions workflow for syntax checks, tests, and PyInstaller portable build.
+Implemented source modules:
+- PySide6 desktop tray application and transparent floating orb.
+- Local Vosk speech recognition with wake phrase detection (Polish model downloaded on first run).
+- Piper Polish male Darkman voice model bundled by Windows CI.
+- Local Ollama chat client (requires separately installed Ollama and downloaded model).
+- SQLite conversation, facts, tasks and reminders.
+- Local desktop reminder cards and Windows tray notifications.
+- Private ntfy push transport (requires user-hosted HTTPS server and token).
+- Optional Twilio SMS/voice transport (paid third-party service).
+- Limited allow-listed app launch; no arbitrary model-generated shell execution.
+- Windows autostart toggle in tray and Inno Setup installer autostart option.
 
-Not yet implemented:
-- Voice recognition, local wake-word detection for GIEREK / EDWARDZIE.
-- Polish male TTS and interruption controls.
-- Full holographic HUD, radar, live system widgets.
-- Browser and broader OS automation tools.
-- Confirmation UX for elevated/destructive actions.
-- Windows Credential Manager encryption for API key (current config.py stores key in local config JSON; replace before production release).
-- Installer (Inno Setup), uninstaller, autostart, updater.
-- Offline command router, notification integration, task scheduler.
-- 1 GB memory profiling and enforcement.
-- Full end-to-end Windows hardware tests.
+Build automation:
+- Windows CI compiles Python, runs pytest, builds PyInstaller onedir executable, portable ZIP and Inno Setup installer EXE.
+- Build artifacts are uploaded to GitHub Actions after all build steps succeed.
 
-Validation:
-- GitHub repository writes completed successfully.
-- GitHub Actions workflow was added but has not yet been observed running.
-- No Windows EXE or installer is claimed as built at this time.
+Not represented as complete:
+- Encrypted SQLite database; current SQLite database is not encrypted.
+- Full JARVIS holographic dashboard, live CPU/GPU monitoring, browser automation, broad file management, approval UX for destructive operations.
+- Guaranteed <=1 GB RAM on all machines; no memory profiling/enforcement.
+- Automatic update client.
+- Matrix/Element integration.
+- Full end-to-end testing on user's Windows hardware, microphone and phone.
+- Guaranteed unlimited free online AI API; local Ollama avoids per-token API billing but needs model resources.
+
+Release policy:
+- A package is final only after the latest Windows workflow has completed successfully and its artifact is downloaded/tested on the target Windows 11 computer.
+- Do not claim hardware validation from CI.
