@@ -1,21 +1,27 @@
 # GIEREKBOT ULTIMATE 2.0
 
-Polskojęzyczny asystent desktopowy dla Windows 11. Rozwijany etapami; opis funkcji nie oznacza, że nieprzetestowane elementy są już gotowe.
+Polskojęzyczny asystent desktopowy dla Windows 11. Docelowo ma działać jak zwykły asystent głosowy, a nie komunikator z listą dymków czatu.
 
-## Wybrane silniki
+## Wybrane bezpłatne silniki
 
-- **AI: Google Gemini 3.8 Flash** przez Gemini API. Wybrany jako domyślny kompromis jakości, szybkości i dostępności bezpłatnego limitu API. Limity mogą się zmieniać i zależą od projektu Google.
-- **Głos: Piper TTS – pl_PL-darkman-medium**. Męski głos polski, działa lokalnie i nie wysyła tekstu do usługi TTS. Model ma ok. 63 MB. Licencja datasetu głosu Darkman jest wskazana przez projekt Piper jako CC0 dla aktualnej wersji na liście komercyjnego użycia. Silnik Piper jest GPL-3.0-or-later; dołączamy MODEL_CARD do paczki.
+- **AI: Gemma 4 12B przez Ollama, lokalnie.** To mocny otwarty model do pracy po polsku. Całe wnioskowanie odbywa się na komputerze. Nie ma opłat za tokeny, klucza API ani limitu liczby zapytań narzuconego przez dostawcę. Rzeczywiste tempo zależy od RAM/VRAM i procesora; model 12B wymaga odpowiednio mocnego komputera.
+- **Głos: Piper TTS – pl_PL-darkman-medium.** Męski głos polski, synteza lokalna, bez opłat za minuty i bez limitu użycia. Model głosu i silnik są dołączane do paczki Windows.
 - **Pamięć: SQLite** lokalnie na komputerze.
 
-## Uruchomienie
+„Bez limitów” oznacza brak limitu usługodawcy i brak opłat za każde zapytanie. Lokalna praca nadal zależy od wydajności komputera, dostępnej pamięci, energii i miejsca na dysku.
 
-1. Otwórz [Google AI Studio API keys](https://aistudio.google.com/apikey) i utwórz klucz Gemini API.
-2. Uruchom GIEREKBOT i wybierz **USTAWIENIA GEMINI API**.
-3. Wklej klucz. Nie publikuj go i nie umieszczaj w repozytorium.
-4. Przycisk **ODCZYTAJ ODPOWIEDŹ** odtwarza odpowiedź głosem Darkman.
+## Pierwsze uruchomienie AI
 
-Bezpłatny poziom API podlega limitom i warunkom Google. Przed wysyłaniem danych prywatnych sprawdź warunki przetwarzania danych dla bezpłatnego poziomu. Nie włączaj płatnego rozliczania, jeśli chcesz pozostać przy zerowych kosztach.
+1. Zainstaluj Ollama: https://ollama.com/download
+2. Otwórz PowerShell i wykonaj: `ollama pull gemma4:12b`
+3. Uruchom Ollama (zwykle działa w tle), a następnie GIEREKBOT.
+4. Jeśli komputer nie mieści modelu 12B, trzeba dobrać mniejszy wariant do RAM/VRAM. Nie należy obiecywać tej samej jakości na słabszym sprzęcie.
+
+Nie jest potrzebny klucz Gemini ani płatne konto API.
+
+## Interfejs
+
+Aplikacja ma ekran asystenta z jedną bieżącą odpowiedzią, bez historii w formie czatu. Odpowiedzi są automatycznie odczytywane głosem. Działanie AI odbywa się w wątku roboczym, więc oczekiwanie na model nie powinno zawieszać okna.
 
 ## Budowanie Windows
 
@@ -23,17 +29,18 @@ Workflow **Build GIEREKBOT for Windows** uruchamia testy, pobiera model głosu i
 
 ## Status funkcji
 
-- GUI desktopowe, czat AI, historia SQLite: implementacja podstawowa.
-- Gemini API: implementacja podstawowa; wymaga własnego klucza API.
-- Piper Darkman: integracja i dołączanie modelu do paczki.
-- Wake word GIEREK / EDWARDZIE, rozpoznawanie mowy, ciągła rozmowa, przerywanie wypowiedzi: do wykonania.
-- Rozbudowana automatyzacja Windows, monitoring, tray, autostart, instalator i aktualizator: do wykonania.
-- Bezpieczny magazyn klucza w Windows Credential Manager: do wykonania. Obecna wersja zapisuje klucz lokalnie w pliku konfiguracji użytkownika; zabezpiecz komputer i nie udostępniaj tego pliku.
+- Ekran asystenta bez dymków czatu: wdrożony.
+- Lokalna AI Ollama/Gemma: wdrożona; wymaga instalacji Ollama i pobrania modelu.
+- Automatyczne odczytywanie odpowiedzi głosem Piper: wdrożone.
+- Historia kontekstu w SQLite: wdrożona, ale nie jest wyświetlana jako czat.
+- Mikrofon, rozpoznawanie polskiej mowy i słowo aktywujące „GIEREK”: następny etap.
+- Przerywanie wypowiedzi, praca w tle, tray i autostart: do wykonania.
+- Bezpieczny magazyn ustawień w Windows Credential Manager: do wykonania; klucz API nie jest już potrzebny.
 
 ## Bezpieczeństwo
 
-Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Narzędzia systemowe muszą mieć jawne ograniczenia i potwierdzenia dla operacji destrukcyjnych. Klucze API nigdy nie trafiają do repozytorium.
+Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Narzędzia systemowe muszą mieć jawne ograniczenia i potwierdzenia dla operacji destrukcyjnych.
 
 ## Licencje
 
-Piper engine: GPL-3.0-or-later. Model głosu: sprawdź dołączony MODEL_CARD oraz aktualną dokumentację licencyjną Piper. Zasady komercyjnej dystrybucji zależą od całego łańcucha treningowego i licencji komponentów.
+Piper engine: GPL-3.0-or-later. Model głosu: dołączony MODEL_CARD oraz aktualna dokumentacja Piper określają licencję głosu. Licencje trzeba zachować w dystrybucji.
