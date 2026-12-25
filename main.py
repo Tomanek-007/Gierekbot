@@ -82,6 +82,8 @@ class Orb(QWidget):
 
 
 class ControlPanel(QMainWindow):
+    reply_finished = Signal()
+
     def __init__(self):
         super().__init__()
         self.setWindowTitle("GIEREKBOT — panel")
@@ -132,6 +134,7 @@ class ControlPanel(QMainWindow):
 
     def _finished(self):
         self.worker = None
+        self.reply_finished.emit()
 
 
 def main():
@@ -156,6 +159,7 @@ def main():
     tray.show()
 
     listener = WakeWordWorker()
+    panel.reply_finished.connect(lambda: listener.set_busy(False))
     listener.state.connect(orb.set_state)
     listener.state.connect(panel.status.setText)
     listener.command.connect(panel.start_reply)
