@@ -38,7 +38,19 @@ Brak limitu operatora nie oznacza nieograniczonej wydajności: szybkość zależ
 
 ## Powiadomienia i telefon
 
-GIEREKBOT pokazuje lokalne powiadomienia Windows i kartę na pulpicie. Automatyczne dzwonienie lub SMS na numer telefonu nie może być jednocześnie darmowe, całkowicie offline i niezależne od operatora — połączenia i SMS przechodzą przez sieć telekomunikacyjną. Aplikacja nie wykonuje takich połączeń ani nie wysyła SMS.
+GIEREKBOT pokazuje lokalne powiadomienia Windows i kartę na pulpicie. Dodatkowo można włączyć **opcjonalne powiadomienia SMS i połączenia głosowe online** przez Twilio. To usługa zewnętrzna, zwykle płatna według cennika operatora; nie jest to połączenie end-to-end encrypted. Twilio otrzymuje numer odbiorcy i treść wiadomości/komunikatu. GIEREKBOT nie nagrywa połączeń.
+
+Konfiguracja (sekrety ustaw lokalnie w zmiennych środowiskowych Windows — nigdy w repozytorium):
+- `GIEREKBOT_TWILIO_ACCOUNT_SID` — Account SID konta Twilio.
+- `GIEREKBOT_TWILIO_API_KEY` — SID klucza API.
+- `GIEREKBOT_TWILIO_API_SECRET` — sekret klucza API.
+- `GIEREKBOT_TWILIO_FROM` — Twilio-owy numer nadawcy, w formacie E.164.
+- `GIEREKBOT_PHONE_TO` — Twój numer docelowy, w formacie E.164.
+- `GIEREKBOT_REMOTE_REMINDERS=1` — włącza SMS dla lokalnych przypomnień.
+
+Po skonfigurowaniu można powiedzieć: `Wyślij SMS: testowa wiadomość` albo `Zadzwoń do mnie i powiedz: test połączenia`. Każde połączenie głosowe jest inicjowane wyłącznie na jawne polecenie; przypomnienia wysyłają SMS tylko po włączeniu flagi. Odbiorca jest stały i pobierany z lokalnej konfiguracji — polecenie nie może podmienić numeru. Twilio wymaga aktywnego konta, numeru nadawcy, zgodności z wymaganiami kraju i środków/limitu konta. Dokumentacja: https://www.twilio.com/docs/voice/api oraz https://www.twilio.com/docs/messaging/api/message-resource.
+
+Dla prywatności: nie zapisuj sekretów w plikach projektu, nie wklejaj ich do czatu ani do GitHub. Repozytorium zawiera kod i jest obecnie publiczne; jeśli chcesz ukryć sam kod, trzeba osobno zmienić widoczność repozytorium na prywatną. Samo ustawienie repo prywatnego nie zastępuje ochrony sekretów.
 
 ## Autostart
 

@@ -20,6 +20,7 @@ from gierekbot.memory import Memory
 from gierekbot.voice import speak_polish, stop_speech
 from gierekbot.tools import open_app
 from gierekbot.wakeword import WakeWordWorker
+from gierekbot.telephony import send_sms, place_call, remote_reminders_enabled
 
 
 class ReplyWorker(QThread):
@@ -208,6 +209,12 @@ class ControlPanel(QMainWindow):
             elif kind == "complete_task":
                 self.memory.complete_task(int(payload))
                 answer = f"Oznaczyłem zadanie numer {payload} jako wykonane."
+            elif kind in {"sms", "call"}:
+                try:
+                    result = send_sms(payload) if kind == "sms" else place_call(payload)
+                    answer = ("Wysłano SMS." if kind == "sms" else "Zainicjowano połączenie telefoniczne.") + f" Identyfikator: {result}"
+                except Exception as exc:
+                    answer = f"Nie udało się wykonać operacji telefonicznej: {exc}"
             elif kind == "app":
                 result = open_app(payload)
                 answer = result.message
@@ -262,7 +269,14 @@ class ControlPanel(QMainWindow):
             self.notices.append(notice)
             notice.destroyed.connect(lambda _=None, item=notice: self._drop_notice(item))
             notice.show()
+            if remote_reminders_enabled():
+                try:
+                    send_sms(f"GIEREKBOT — przypomnienie: {title}")
+                except Exception as exc:
+                    if self.tray and self.tray.isVisible():
+                        self.tray.showMessage("GIEREKBOT", f"Nie udało się wysłać SMS: {exc}")
             self.speech_worker = SpeechWorker(title)
+            self.speech_worker.finished.connect(lambda: None)
             self.speech_worker.start()
 
     def _drop_notice(self, notice):
