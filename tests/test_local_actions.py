@@ -25,3 +25,5 @@ def test_invalid_time_is_not_a_reminder():
 def test_profile_and_task_commands():
     assert local_command("Zapamiętaj że lubię herbatę") == ("fact", "lubię herbatę")
     assert local_command("dodaj zadanie: zrobić backup") == ("task", "zrobić backup")
+    assert local_command("oznacz zadanie 12 jako wykonane") == ("complete_task", "12")
+    assert local_command("otwórz kalkulator") == ("app", "kalkulator")
