@@ -48,6 +48,12 @@ def local_command(text: str):
             task = value[len(prefix):].strip()
             if task:
                 return "task", task
+    match = re.match(r"^(?:otwórz|otworz) (notatnik|kalkulator|eksplorator)$", lowered)
+    if match:
+        return "app", match.group(1)
+    match = re.match(r"^(?:zakończ|zakoncz|oznacz) zadanie (\\d+)(?: jako wykonane)?$", lowered)
+    if match:
+        return "complete_task", match.group(1)
     reminder = parse_reminder(value)
     if reminder:
         return "reminder", reminder[0] + "|" + reminder[1].isoformat()
