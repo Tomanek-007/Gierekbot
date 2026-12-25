@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import os
-import subprocess
 import tempfile
+import wave
 from pathlib import Path
+
 
 VOICE_NAME = "pl_PL-darkman-medium"
 
@@ -16,29 +16,19 @@ def _asset_dir() -> Path:
 
 
 def speak_polish(text: str) -> None:
-    """Speak using the free, local Polish male Piper Darkman voice."""
+    """Generate and play Polish speech locally using Piper Darkman."""
     model = _asset_dir() / f"{VOICE_NAME}.onnx"
     if not model.is_file():
         raise RuntimeError("Brak modelu głosu Darkman. Zainstaluj pełną paczkę GIEREKBOT.")
     try:
         import winsound
+        from piper import PiperVoice
     except ImportError as exc:
-        raise RuntimeError("Synteza głosu jest obecnie obsługiwana w Windows.") from exc
+        raise RuntimeError("Brak składnika Piper TTS w instalacji.") from exc
 
+    voice = PiperVoice.load(str(model))
     with tempfile.TemporaryDirectory(prefix="gierekbot-voice-") as temp:
         output = Path(temp) / "speech.wav"
-        command = [
-            os.environ.get("GIEREKBOT_PIPER", "piper"),
-            "--model", str(model),
-            "--output_file", str(output),
-        ]
-        try:
-            subprocess.run(
-                command, input=text, text=True, encoding="utf-8",
-                capture_output=True, check=True, timeout=120,
-            )
-        except FileNotFoundError as exc:
-            raise RuntimeError("Nie znaleziono silnika Piper TTS w instalacji.") from exc
-        except subprocess.CalledProcessError as exc:
-            raise RuntimeError(f"Piper TTS nie powiódł się: {exc.stderr[-500:]}") from exc
+        with wave.open(str(output), "wb") as wav_file:
+            voice.synthesize_wav(text, wav_file)
         winsound.PlaySound(str(output), winsound.SND_FILENAME)
