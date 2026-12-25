@@ -61,9 +61,10 @@ class Memory:
         with self._connect() as con:
             con.execute("INSERT INTO messages(role, content) VALUES (?, ?)", (role, content))
             if role == "user":
+                kind = "wyszukiwanie" if any(word in content.casefold() for word in ("szukaj", "wyszukaj", "znajdź", "znajdz", "google", "sprawdź w internecie", "sprawdz w internecie")) else "rozmowa"
                 con.execute(
                     "INSERT INTO activity(kind, content, created_at) VALUES (?, ?, ?)",
-                    ("rozmowa", content, _now()),
+                    (kind, content, _now()),
                 )
 
     def recent(self, limit: int = 20) -> list[dict[str, str]]:
