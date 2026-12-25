@@ -40,7 +40,7 @@ Brak limitu operatora nie oznacza nieograniczonej wydajności: szybkość zależ
 
 GIEREKBOT pokazuje lokalne powiadomienia Windows i kartę na pulpicie. Dodatkowo można włączyć **opcjonalne powiadomienia SMS i połączenia głosowe online** przez Twilio. To usługa zewnętrzna, zwykle płatna według cennika operatora; nie jest to połączenie end-to-end encrypted. Twilio otrzymuje numer odbiorcy i treść wiadomości/komunikatu. GIEREKBOT nie nagrywa połączeń.
 
-Konfiguracja (sekrety ustaw lokalnie w zmiennych środowiskowych Windows — nigdy w repozytorium):
+Konfiguracja (zalecana, z użyciem Magazynu poświadczeń Windows 11): uruchom w katalogu projektu `python -m gierekbot.telephony_setup`. Konfigurator pobierze dane od Ciebie, ukryje wpisywany sekret API i zapisze ustawienia w Windows Credential Manager — nie w plikach projektu ani repozytorium. Zmienne środowiskowe o poniższych nazwach mogą tymczasowo nadpisać zapisane wartości:
 - `GIEREKBOT_TWILIO_ACCOUNT_SID` — Account SID konta Twilio.
 - `GIEREKBOT_TWILIO_API_KEY` — SID klucza API.
 - `GIEREKBOT_TWILIO_API_SECRET` — sekret klucza API.

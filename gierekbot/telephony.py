@@ -6,6 +6,17 @@ import re
 
 import httpx
 
+
+def _setting(name: str) -> str:
+    value = os.getenv(name, "").strip()
+    if value:
+        return value
+    try:
+        import keyring
+        return (keyring.get_password("GIEREKBOT", name) or "").strip()
+    except Exception:
+        return ""
+
 _E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 _API = "https://api.twilio.com/2010-04-01"
 
@@ -15,11 +26,11 @@ def remote_reminders_enabled() -> bool:
 
 
 def _settings() -> tuple[str, str, str, str, str]:
-    account = os.getenv("GIEREKBOT_TWILIO_ACCOUNT_SID", "").strip()
-    key = os.getenv("GIEREKBOT_TWILIO_API_KEY", "").strip()
-    secret = os.getenv("GIEREKBOT_TWILIO_API_SECRET", "").strip()
-    sender = os.getenv("GIEREKBOT_TWILIO_FROM", "").strip()
-    recipient = os.getenv("GIEREKBOT_PHONE_TO", "").strip()
+    account = _setting("GIEREKBOT_TWILIO_ACCOUNT_SID")
+    key = _setting("GIEREKBOT_TWILIO_API_KEY")
+    secret = _setting("GIEREKBOT_TWILIO_API_SECRET")
+    sender = _setting("GIEREKBOT_TWILIO_FROM")
+    recipient = _setting("GIEREKBOT_PHONE_TO")
     if not all((account, key, secret, sender, recipient)):
         raise RuntimeError(
             "Brak konfiguracji Twilio. Ustaw lokalnie zmienne GIEREKBOT_TWILIO_* oraz GIEREKBOT_PHONE_TO."
