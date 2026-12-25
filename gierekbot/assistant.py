@@ -1,56 +1,61 @@
 from __future__ import annotations
 
 import httpx
-from .config import get_api_key
 
 SYSTEM_PROMPT = (
-    "Jesteś GIEREKBOT ULTIMATE 2.0, inteligentnym polskim asystentem desktopowym. "
-    "Mów naturalnie po polsku, konkretnie i uprzejmie; zwracaj się do użytkownika: Proszę pana. "
-    "Nie twierdź, że wykonałeś działanie systemowe, jeśli dedykowane narzędzie go nie potwierdziło. "
-    "Nie generuj poleceń powłoki do bezpośredniego wykonania."
+    "Jesteś GIEREKBOT ULTIMATE 2.0, polskim asystentem głosowym na komputerze użytkownika. "
+    "Rozmawiaj naturalnie, jak człowiek: krótko, jasno i po polsku. "
+    "Zwracaj się uprzejmie: Proszę pana. Nie udawaj, że wykonałeś czynność, której nie wykonało narzędzie. "
+    "Nie wymyślaj wyników działań systemowych. Nie generuj poleceń powłoki do bezpośredniego wykonania."
 )
 
 
 class AIClient:
-    """Google Gemini API client. Default model: Gemini 3.8 Flash."""
+    """Local Ollama client. No API key, cloud account, subscription or per-request quota."""
 
-    def __init__(self, model: str = "gemini-3.8-flash", timeout: float = 60.0):
+    def __init__(self, model: str = "gemma4:12b", timeout: float = 300.0):
         self.model = model
         self.timeout = timeout
-        self.endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        self.endpoint = "http://127.0.0.1:11434/api/chat"
 
-    async def reply(self, messages: list[dict[str, str]]) -> str:
-        key = get_api_key()
-        if not key:
-            raise RuntimeError(
-                "Brak klucza Gemini API. Utwórz go bezpłatnie w https://aistudio.google.com/apikey "
-                "i dodaj w USTAWIENIA API."
-            )
-        contents = []
-        for item in messages[-40:]:
-            role = "model" if item.get("role") == "assistant" else "user"
-            text = str(item.get("content", "")).strip()
-            if text:
-                contents.append({"role": role, "parts": [{"text": text}]})
-        payload = {
-            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
-            "contents": contents,
-            "generationConfig": {"temperature": 0.65, "maxOutputTokens": 4096},
-        }
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.post(
-                self.endpoint,
-                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
-                json=payload,
-            )
-            if response.is_error:
-                detail = response.text[:800]
-                raise RuntimeError(f"Gemini API ({response.status_code}): {detail}")
-            data = response.json()
+    def reply(self, messages: list[dict[str, str]]) -> str:
+        contents = [{"role": "system", "content": SYSTEM_PROMPT}]
+        for item in messages[-30:]:
+            role = "assistant" if item.get("role") == "assistant" else "user"
+            content = str(item.get("content", "")).strip()
+            if content:
+                contents.append({"role": role, "content": content})
+
         try:
-            return "".join(
-                part.get("text", "")
-                for part in data["candidates"][0]["content"]["parts"]
-            ).strip()
-        except (KeyError, IndexError, TypeError) as exc:
-            raise RuntimeError("Gemini zwrócił nieoczekiwaną odpowiedź.") from exc
+            response = httpx.post(
+                self.endpoint,
+                json={
+                    "model": self.model,
+                    "messages": contents,
+                    "stream": False,
+                    "options": {"temperature": 0.65, "num_predict": 2048},
+                },
+                timeout=self.timeout,
+            )
+        except httpx.ConnectError as exc:
+            raise RuntimeError(
+                "Nie znaleziono lokalnego Ollama. Proszę zainstalować Ollama z https://ollama.com/download "
+                "i uruchomić je ponownie. Potem pobrać model poleceniem: ollama pull gemma4:12b"
+            ) from exc
+        except httpx.TimeoutException as exc:
+            raise RuntimeError("Lokalny model odpowiada zbyt długo. Spróbuj ponownie.") from exc
+
+        if response.status_code == 404:
+            raise RuntimeError(
+                f"Nie znaleziono modelu {self.model}. W terminalu uruchom: ollama pull {self.model}"
+            )
+        if response.is_error:
+            raise RuntimeError(f"Ollama ({response.status_code}): {response.text[:600]}")
+
+        try:
+            answer = response.json()["message"]["content"].strip()
+        except (KeyError, TypeError, ValueError) as exc:
+            raise RuntimeError("Lokalny model zwrócił nieoczekiwaną odpowiedź.") from exc
+        if not answer:
+            raise RuntimeError("Lokalny model zwrócił pustą odpowiedź.")
+        return answer
