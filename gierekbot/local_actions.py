@@ -51,7 +51,7 @@ def local_command(text: str):
     match = re.match(r"^(?:otwórz|otworz) (notatnik|kalkulator|eksplorator)$", lowered)
     if match:
         return "app", match.group(1)
-    match = re.match(r"^(?:zakończ|zakoncz|oznacz) zadanie (\\d+)(?: jako wykonane)?$", lowered)
+    match = re.match(r"^(?:zakończ|zakoncz|oznacz) zadanie (\d+)(?: jako wykonane)?$", lowered)
     if match:
         return "complete_task", match.group(1)
     reminder = parse_reminder(value)
