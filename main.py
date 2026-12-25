@@ -18,6 +18,7 @@ from gierekbot.assistant import AIClient
 from gierekbot.local_actions import local_command
 from gierekbot.memory import Memory
 from gierekbot.voice import speak_polish, stop_speech
+from gierekbot.tools import open_app
 from gierekbot.wakeword import WakeWordWorker
 
 
@@ -204,6 +205,17 @@ class ControlPanel(QMainWindow):
             elif kind == "task":
                 task_id = self.memory.add_task(payload)
                 answer = f"Dodałem zadanie numer {task_id} do lokalnej listy."
+            elif kind == "complete_task":
+                self.memory.complete_task(int(payload))
+                answer = f"Oznaczyłem zadanie numer {payload} jako wykonane."
+            elif kind == "app":
+                result = open_app(payload)
+                answer = result.message
+                if not result.ok:
+                    self.memory.add("user", message)
+                    self.answer.setText(answer)
+                    self.status.setText("Nie wykonano polecenia.")
+                    return
             else:
                 from datetime import datetime
                 title, due = payload.split("|", 1)
