@@ -85,6 +85,11 @@ class WakeWordWorker(QThread):
             ):
                 while not self._stop:
                     if self._busy:
+                        while True:
+                            try:
+                                audio_queue.get_nowait()
+                            except queue.Empty:
+                                break
                         self.msleep(100)
                         continue
                     try:
