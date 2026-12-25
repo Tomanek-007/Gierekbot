@@ -32,3 +32,12 @@ def speak_polish(text: str) -> None:
         with wave.open(str(output), "wb") as wav_file:
             voice.synthesize_wav(text, wav_file)
         winsound.PlaySound(str(output), winsound.SND_FILENAME)
+
+
+def stop_speech() -> None:
+    """Stop currently playing Piper audio on Windows."""
+    try:
+        import winsound
+        winsound.PlaySound(None, winsound.SND_PURGE)
+    except (ImportError, RuntimeError):
+        pass
