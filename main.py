@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
 
 from gierekbot.assistant import AIClient
 from gierekbot.memory import Memory
-from gierekbot.voice import speak_polish
+from gierekbot.voice import speak_polish, stop_speech
 from gierekbot.wakeword import WakeWordWorker
 
 
@@ -101,10 +101,13 @@ class ControlPanel(QMainWindow):
         self.entry.setPlaceholderText("Opcjonalnie wpisz polecenie…")
         send = QPushButton("Wyślij")
         send.clicked.connect(self.send_text)
+        stop = QPushButton("Przerwij głos")
+        stop.clicked.connect(stop_speech)
         layout.addWidget(self.status)
         layout.addWidget(self.answer, 1)
         layout.addWidget(self.entry)
         layout.addWidget(send)
+        layout.addWidget(stop)
         self.setCentralWidget(root)
 
     def send_text(self):
