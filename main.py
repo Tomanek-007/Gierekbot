@@ -200,6 +200,7 @@ class ControlPanel(QMainWindow):
         action = local_command(message)
         if action:
             kind, payload = action
+            phone_failed = False
             if kind == "fact":
                 self.memory.remember_fact(payload)
                 answer = "Zapamiętałem tę informację w lokalnej bazie danych."
@@ -214,6 +215,7 @@ class ControlPanel(QMainWindow):
                     result = send_sms(payload) if kind == "sms" else place_call(payload)
                     answer = ("Wysłano SMS." if kind == "sms" else "Zainicjowano połączenie telefoniczne.") + f" Identyfikator: {result}"
                 except Exception as exc:
+                    phone_failed = True
                     answer = f"Nie udało się wykonać operacji telefonicznej: {exc}"
             elif kind == "app":
                 result = open_app(payload)
@@ -233,7 +235,10 @@ class ControlPanel(QMainWindow):
             self.memory.add("user", message)
             self.memory.add("assistant", answer)
             self.answer.setText(answer)
-            self.status.setText("Zapisano lokalnie — bez chmury.")
+            if kind in {"sms", "call"}:
+                self.status.setText("Błąd usługi online." if phone_failed else "Operacja wykonana przez Twilio — online.")
+            else:
+                self.status.setText("Zapisano lokalnie — bez chmury.")
             self.speech_worker = SpeechWorker(answer)
             self.speech_worker.failed.connect(self.on_failed)
             self.speech_worker.finished.connect(self.reply_finished.emit)
