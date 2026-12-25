@@ -1,25 +1,48 @@
 # GIEREKBOT ULTIMATE 2.0
 
-Polskojęzyczny asystent głosowy dla Windows 11. Po uruchomieniu nie otwiera dużego okna czatu: na pulpicie pozostaje mała, przezroczysta orbita bez tła. Pełny panel otwiera się dopiero po kliknięciu orbity lub z menu zasobnika systemowego.
+Polskojęzyczny asystent głosowy dla Windows 11. Po uruchomieniu pokazuje małą, przezroczystą orbitę bez tła; duży panel otwiera się dopiero po kliknięciu orbity lub ikony w zasobniku systemowym.
 
-## Jak rozmawiać
+## Rozmowa głosowa
 
-1. Uruchom GIEREKBOT i zezwól Windowsowi na dostęp do mikrofonu.
-2. Powiedz **„Edwardzie”** albo **„Gierek”**.
-3. Gdy orbita zmieni stan na nasłuchiwanie, wypowiedz polecenie. Nie ma limitu 8 sekund ani sztywnego limitu długości nagrania — wypowiedź kończy wykryta pauza.
-4. Asystent przetworzy polecenie lokalnie i odczyta odpowiedź głosem.
-5. Po odpowiedzi wraca do oczekiwania na słowo aktywujące.
+- Powiedz **„Edwardzie”** albo **„Gierek”**, a następnie wypowiedz polecenie.
+- Nasłuchiwanie nie ma limitu 8 sekund; Vosk rozpoznaje koniec wypowiedzi po pauzie.
+- Po odpowiedzi asystent wraca do oczekiwania na słowo aktywujące.
+- Mikrofon, wake word, AI i synteza głosu działają lokalnie po pobraniu modeli.
 
-Nasłuchiwanie działa ciągle, dopóki aplikacja jest uruchomiona. Menu w zasobniku systemowym pozwala otworzyć panel lub zakończyć aplikację. Kliknięcie orbity otwiera panel.
+## Lokalna baza danych
 
-## Darmowe i lokalne komponenty
+SQLite przechowuje na komputerze:
+- rozmowy i prośby wyszukiwania (lokalny dziennik aktywności),
+- informacje, które użytkownik jawnie każe zapamiętać,
+- zadania,
+- przypomnienia wraz z terminem.
 
-- **AI:** Ollama + Gemma 4 12B — bez klucza API, abonamentu i opłat za tokeny. Wymaga odpowiedniego sprzętu i jednorazowego pobrania modelu.
-- **Wake word i rozpoznawanie mowy:** Vosk, model polski small-pl-0.22 (Apache 2.0), działa lokalnie. Model pobiera się automatycznie przy pierwszym uruchomieniu (około 53 MB).
-- **Głos:** Piper TTS, polski głos męski pl_PL-darkman-medium, działa lokalnie.
-- **Pamięć:** SQLite na komputerze.
+Przykładowe polecenia:
+- `Zapamiętaj że wolę krótkie odpowiedzi`
+- `Dodaj zadanie: zrobić kopię zapasową`
+- `Przypomnij mi o spotkaniu za 20 minut`
+- `Przypomnij mi zadzwonić jutro o 09:30`
 
-„Bez limitów” oznacza brak abonamentu, limitu minut, limitu zapytań lub opłat za użycie po pobraniu modeli. Nie oznacza nieograniczonej wydajności: szybkość zależy od komputera, pamięci, mikrofonu i dostępnego miejsca. Pierwsze pobranie modeli wymaga internetu. Samo działanie rozpoznawania, AI i głosu odbywa się lokalnie.
+Przypomnienia działają offline, gdy GIEREKBOT jest uruchomiony. Po terminie wyświetlają powiadomienie Windows i przypiętą do pulpitu kartę, którą można zamknąć. Po ponownym uruchomieniu programu zaległe, jeszcze niepokazane przypomnienia zostaną wyświetlone. Nie jest to usługa działająca, gdy komputer jest wyłączony.
+
+Przycisk **Moja baza danych** pokazuje zapisane informacje, zadania, przypomnienia i ostatnią aktywność. **Wyczyść pamięć** usuwa wszystkie dane lokalne.
+
+## Darmowe lokalne silniki
+
+- **AI:** Ollama + Gemma 4 12B — bez klucza API, abonamentu i opłat za tokeny. Wymaga sprzętu o odpowiedniej wydajności i jednorazowego pobrania modelu.
+- **Wake word i rozpoznawanie mowy:** Vosk, polski model small-pl-0.22, działa offline po pierwszym pobraniu.
+- **Głos:** Piper TTS, polski głos męski pl_PL-darkman-medium.
+- **Baza:** SQLite, bez zewnętrznego serwera.
+
+Brak limitu operatora nie oznacza nieograniczonej wydajności: szybkość zależy od komputera, pamięci i mikrofonu. Pierwsze pobranie modeli wymaga internetu. Aplikacja nie wysyła nagrań do chmury.
+
+## Powiadomienia i telefon
+
+GIEREKBOT pokazuje lokalne powiadomienia Windows i kartę na pulpicie. Automatyczne dzwonienie lub SMS na numer telefonu nie może być jednocześnie darmowe, całkowicie offline i niezależne od operatora — połączenia i SMS przechodzą przez sieć telekomunikacyjną. Aplikacja nie wykonuje takich połączeń ani nie wysyła SMS.
+
+## Autostart
+
+W menu ikony zasobnika systemowego można włączyć lub wyłączyć uruchamianie GIEREKBOT-a przy logowaniu do Windows. Opcja zmienia wpis tylko dla bieżącego konta użytkownika.
 
 ## Instalacja AI
 
@@ -27,19 +50,12 @@ Nasłuchiwanie działa ciągle, dopóki aplikacja jest uruchomiona. Menu w zasob
 2. W PowerShell wykonaj: `ollama pull gemma4:12b`
 3. Uruchom GIEREKBOT.
 
-Jeżeli komputer nie ma odpowiedniej pamięci, dobierz mniejszy model Ollama do parametrów sprzętu.
-
-## Sterowanie
-
-- Orbita na pulpicie: stan nasłuchiwania; kliknięcie otwiera panel.
-- Ikona w zasobniku systemowym: panel lub zakończenie programu.
-- Pełny panel nie wyskakuje automatycznie po starcie.
-- Nasłuchiwanie trwa do zakończenia aplikacji; wypowiedź jest zamykana na podstawie pauzy, nie limitu czasu.
+Jeżeli komputer nie ma odpowiedniej pamięci, należy dobrać mniejszy model do sprzętu.
 
 ## Budowanie
 
-Workflow GitHub Actions uruchamia testy i buduje przenośny folder Windows. Artefakt pojawia się w Actions po udanym buildzie. To nie jest jeszcze instalator MSI.
+GitHub Actions uruchamia testy i buduje przenośny folder Windows. Artefakt pojawia się w Actions po udanym buildzie.
 
-## Bezpieczeństwo i prywatność
+## Bezpieczeństwo
 
-Audio jest przetwarzane lokalnie przez Vosk. Nie wysyłamy nagrań do chmury. Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Narzędzia systemowe wymagają jawnych ograniczeń i potwierdzeń dla operacji destrukcyjnych.
+Nie wykonujemy surowych poleceń powłoki z odpowiedzi modelu. Dane osobiste pozostają w lokalnym pliku SQLite w katalogu danych użytkownika Windows. Użytkownik może je obejrzeć i wyczyścić z panelu.
